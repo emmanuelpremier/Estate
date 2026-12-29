@@ -18,7 +18,9 @@ include __DIR__ . '/includes/header.php';
                     <i class="fa-solid fa-earth-africa" aria-hidden="true"></i>
                     <span data-i18n="hero.eyebrow">Plateforme immobilière — Côte d'Ivoire</span>
                 </span>
-                <h1 data-i18n-html="hero.title">Trouvez votre prochain <span class="text-gradient">chez-vous</span> en toute confiance.</h1>
+                <div class="hero-title-mask">
+                    <h1 data-i18n-html="hero.title">Trouvez votre prochain <span class="text-gradient">chez-vous</span> en toute confiance.</h1>
+                </div>
                 <p class="hero-sub" data-i18n="hero.sub">
                     Villas, appartements et bureaux vérifiés à Abidjan et partout au pays.
                     Contactez les agents en un clic et payez en FCFA, sans intermédiaire inutile.
@@ -124,7 +126,10 @@ include __DIR__ . '/includes/header.php';
         <div class="container">
             <div class="section-head">
                 <div>
-                    <h2 data-i18n="catalog.title">Biens disponibles</h2>
+                    <div class="section-title-mask">
+                        <h2 data-i18n="catalog.title">Biens disponibles</h2>
+                    </div>
+                    <span class="section-accent-rule" aria-hidden="true"></span>
                     <p class="section-sub" aria-live="polite">
                         <span data-i18n="catalog.showingPre"></span>
                         <strong id="resultCount"><?= count($properties) ?></strong>

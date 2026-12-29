@@ -6615,6 +6615,8 @@
     if (currentTxnReceiptId && $('#txnReceiptDoc')) {
       openTxnReceipt(currentTxnReceiptId);
     }
+    // Hero KPI count-up values are numeric (not translated); keep final text intact.
+    if (typeof finishStatCountUp === 'function') { finishStatCountUp(); }
   }
 
   function changeLanguage(lang) {
@@ -7634,4 +7636,215 @@ function confirmRejection() {
   }
 
   initPwa();
+  /* ============================================================
+     17. DISTINCT SECTION ENTRANCE / COUNT-UP ANIMATIONS
+     CSS handles page-load animations; IntersectionObserver handles
+     scroll reveals with distinct motion per section (zero bounce).
+     ============================================================ */
+  var statCountUpSpecs = [];
+  var statCountUpStarted = false;
+  var statCountUpDone = false;
+
+  function formatAnimatedStat(spec, value) {
+    if (spec.decimals) { return value.toFixed(spec.decimals) + spec.suffix; }
+    return Math.round(value).toLocaleString('en-US') + spec.suffix;
+  }
+
+  function finalizeStatCountUp() {
+    statCountUpSpecs.forEach(function (spec) {
+      spec.el.textContent = spec.finalText;
+      spec.el.setAttribute('data-count-final', spec.finalText);
+    });
+    statCountUpDone = true;
+  }
+
+  // Called on language change so FR/EN switching never alters final KPI text.
+  function finishStatCountUp() {
+    if (!statCountUpDone) { return; }
+    statCountUpSpecs.forEach(function (spec) {
+      if (spec.el.textContent !== spec.finalText) { spec.el.textContent = spec.finalText; }
+    });
+  }
+
+  function runStatCountUp() {
+    if (statCountUpStarted || !statCountUpSpecs.length) { return; }
+    statCountUpStarted = true;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finalizeStatCountUp();
+      return;
+    }
+    var duration = 2000; // 2-second smooth easeOutQuart count-up
+    var startedAt = null;
+    function frame(now) {
+      if (startedAt === null) { startedAt = now; }
+      var progress = Math.min((now - startedAt) / duration, 1);
+      var eased = 1 - Math.pow(1 - progress, 4); // easeOutQuart
+      statCountUpSpecs.forEach(function (spec) {
+        spec.el.textContent = formatAnimatedStat(spec, spec.target * eased);
+      });
+      if (progress < 1) {
+        window.requestAnimationFrame(frame);
+      } else {
+        finalizeStatCountUp();
+      }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  function initStatCountUp() {
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $$('.hero-stats .stat-value').forEach(function (el) {
+      var finalText = el.textContent.trim();
+      var grouped = finalText.match(/^(\d{1,3}(?:,\d{3})+)(.*)$/);
+      var decimal = finalText.match(/^(\d+(?:\.\d+)?)(.*)$/);
+      var numStr = '';
+      var suffix = '';
+      var decimals = 0;
+      if (grouped) {
+        numStr = grouped[1].replace(/,/g, '');
+        suffix = grouped[2];
+      } else if (decimal) {
+        numStr = decimal[1];
+        suffix = decimal[2];
+        decimals = decimal[1].indexOf('.') >= 0 ? decimal[1].split('.')[1].length : 0;
+      } else {
+        return;
+      }
+      var spec = {
+        el: el,
+        target: parseFloat(numStr),
+        suffix: suffix,
+        decimals: decimals,
+        finalText: finalText
+      };
+      if (!isFinite(spec.target)) { return; }
+      statCountUpSpecs.push(spec);
+      if (!reduced) { el.textContent = formatAnimatedStat(spec, 0); }
+    });
+    if (reduced) { statCountUpStarted = true; finalizeStatCountUp(); return; }
+
+    var statsEl = $('.hero-stats');
+    function scheduleCountUp() {
+      // Align with the CSS pop-and-settle entrance (0.48s / 0.58s / 0.68s).
+      window.setTimeout(runStatCountUp, 480);
+    }
+    if (statsEl && 'IntersectionObserver' in window) {
+      var statsObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.11) {
+            scheduleCountUp();
+            statsObserver.disconnect();
+          }
+        });
+      }, { threshold: [0.12] });
+      statsObserver.observe(statsEl);
+    } else {
+      scheduleCountUp();
+    }
+  }
+
+  function initSectionAnimations() {
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var observer = null;
+    var sideSelector = '.trust-item';
+    var headSelector = '.section-head';
+    var cardSelector = '.property-card';
+
+    function isInViewport(el) {
+      var rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 &&
+        rect.bottom > 0 && rect.right > 0 &&
+        rect.top < window.innerHeight && rect.left < window.innerWidth;
+    }
+
+    function markVisible(el) {
+      if (!el || el.classList.contains('is-visible')) { return; }
+      el.classList.add('is-visible');
+      if (observer) { observer.unobserve(el); }
+      // Enable snappy card hover once the staggered lift + zoom has finished.
+      if (el.classList.contains('anim-card-reveal')) {
+        window.setTimeout(function () { el.classList.add('anim-done'); }, 1250);
+      }
+    }
+
+    function prepare(el, className, threshold) {
+      if (!el) { return; }
+      if (!el.classList.contains(className)) { el.classList.add(className); }
+      if (el.classList.contains('is-visible')) { return; }
+      el.setAttribute('data-reveal-threshold', String(threshold));
+      el.classList.add('anim-observe');
+      if (observer) { observer.observe(el); }
+      else if (reduced || isInViewport(el)) { markVisible(el); }
+    }
+
+    function collectTargets() {
+      $$(sideSelector).forEach(function (el) { prepare(el, 'anim-side-reveal', 0.12); });
+      $$(headSelector).forEach(function (el) { prepare(el, 'anim-section-head', 0.12); });
+      $$(cardSelector).forEach(function (el) { prepare(el, 'anim-card-reveal', 0.08); });
+    }
+
+    function flushVisibleReveals() {
+      $$('.anim-observe:not(.is-visible)').forEach(function (el) {
+        if (reduced || isInViewport(el)) { markVisible(el); }
+      });
+    }
+
+    if ('IntersectionObserver' in window && !reduced) {
+      observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) { return; }
+          var required = parseFloat(entry.target.getAttribute('data-reveal-threshold')) || 0.08;
+          if (entry.intersectionRatio >= Math.max(required - 0.002, 0.07)) {
+            markVisible(entry.target);
+          }
+        });
+      }, { threshold: [0.08, 0.12] });
+      collectTargets();
+    } else {
+      collectTargets();
+      flushVisibleReveals();
+    }
+
+    // Safety net: hidden tabs/modals, filtered cards and dynamically rendered cards
+    // are re-observed and revealed when they enter the viewport.
+    var flushScheduled = false;
+    function scheduleFlush() {
+      if (flushScheduled) { return; }
+      flushScheduled = true;
+      window.requestAnimationFrame(function () {
+        flushScheduled = false;
+        collectTargets();
+        flushVisibleReveals();
+      });
+    }
+    if ('MutationObserver' in window) {
+      var mutationObserver = new MutationObserver(function (mutations) {
+        var relevant = false;
+        mutations.forEach(function (mutation) {
+          if (mutation.type === 'childList') {
+            Array.prototype.forEach.call(mutation.addedNodes, function (node) {
+              if (node.nodeType === 1) {
+                if (node.matches && node.matches(sideSelector + ', ' + headSelector + ', ' + cardSelector)) { relevant = true; }
+                else if (node.querySelectorAll && node.querySelectorAll(cardSelector).length) { relevant = true; }
+              }
+            });
+          } else {
+            relevant = true;
+          }
+        });
+        if (relevant) { scheduleFlush(); }
+      });
+      mutationObserver.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['hidden', 'class', 'style']
+      });
+    }
+    window.addEventListener('resize', scheduleFlush, { passive: true });
+    window.setTimeout(flushVisibleReveals, 2200);
+  }
+
+  initStatCountUp();
+  initSectionAnimations();
 })();

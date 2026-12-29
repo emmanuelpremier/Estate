@@ -395,8 +395,14 @@ h1, h2, h3, p { margin-top: 0; }
 
 [data-theme="light"] .eyebrow { color: var(--orange); }
 
-.hero h1 {
+.hero-title-mask {
+  overflow: hidden;
   margin: 18px 0 14px;
+  padding-bottom: 4px;
+}
+
+.hero h1 {
+  margin: 0;
   font-size: clamp(31px, 5.2vw, 52px);
   line-height: 1.06;
   letter-spacing: -0.03em;
@@ -768,10 +774,13 @@ h1, h2, h3, p { margin-top: 0; }
   height: 100%;
   object-fit: cover;
   object-position: center;
-  transition: transform 0.55s var(--ease), filter 0.4s ease;
+  /* Ken Burns settle on reveal (unique per card), see section 12c */
+  transform: scale(1.12);
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1), filter 0.4s ease;
 }
 
-.property-card:hover .card-media img { transform: scale(1.055); }
+.property-card.is-visible .card-media img { transform: scale(1); }
+.property-card.is-visible:hover .card-media img { transform: scale(1.04); }
 
 .media-fallback {
   position: absolute;
@@ -2360,7 +2369,191 @@ h1, h2, h3, p { margin-top: 0; }
   .pwa-banner-icon { width: 30px; height: 30px; }
 }
 
-/* ---------- 13. Toast ---------- */
+/* ============================================================
+   12c. DISTINCT PREMIUM ENTRANCE ANIMATIONS
+   Single smooth curve everywhere: cubic-bezier(0.16, 1, 0.3, 1)
+   ============================================================ */
+:root { --anim-ease: cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* --- 1. Header & Navbar (page load, pure CSS) --- */
+@keyframes animBrandSlide {
+  from { opacity: 0; transform: translateX(-24px) scale(0.95); }
+  to   { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes animHeaderDrop {
+  from { opacity: 0; transform: translateY(-18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.site-header .brand {
+  animation: animBrandSlide 0.7s var(--anim-ease) both;
+}
+.site-header .header-actions .btn:nth-child(1),
+.site-header .header-actions .btn:nth-child(2),
+.site-header .lang-select,
+.site-header #themeToggle {
+  animation: animHeaderDrop 0.7s var(--anim-ease) both;
+}
+.site-header .header-actions .btn:nth-child(1) { animation-delay: 0.06s; }
+.site-header .header-actions .btn:nth-child(2) { animation-delay: 0.12s; }
+.site-header .lang-select                     { animation-delay: 0.18s; }
+.site-header #themeToggle                     { animation-delay: 0.24s; }
+
+/* --- 2. Hero Section (page load, pure CSS, animation-fill-mode: both) --- */
+@keyframes animHeroBadgeWipe {
+  from { opacity: 0.4; clip-path: inset(0 100% 0 0); }
+  to   { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes animHeroTitleRise {
+  from { opacity: 0; transform: translateY(115%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes animHeroSubBlur {
+  from { opacity: 0; filter: blur(8px); transform: translateY(14px); }
+  to   { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+@keyframes animHeroStatPop {
+  from { opacity: 0; transform: scale(0.86); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes animHeroSearchUnfold {
+  from { opacity: 0; transform: perspective(800px) rotateX(10deg) translateY(28px); }
+  to   { opacity: 1; transform: perspective(800px) rotateX(0deg) translateY(0); }
+}
+.hero .eyebrow {
+  animation: animHeroBadgeWipe 0.75s var(--anim-ease) 0.1s both;
+}
+.hero-title-mask h1 {
+  animation: animHeroTitleRise 0.9s var(--anim-ease) 0.18s both;
+}
+.hero .hero-sub {
+  animation: animHeroSubBlur 0.85s var(--anim-ease) 0.35s both;
+}
+.hero-stats .stat {
+  animation: animHeroStatPop 0.75s var(--anim-ease) both;
+}
+.hero-stats .stat:nth-child(1) { animation-delay: 0.48s; }
+.hero-stats .stat:nth-child(2) { animation-delay: 0.58s; }
+.hero-stats .stat:nth-child(3) { animation-delay: 0.68s; }
+.hero .search-card {
+  transform-origin: center top;
+  backface-visibility: hidden;
+  animation: animHeroSearchUnfold 0.85s var(--anim-ease) 0.75s both;
+}
+
+/* --- 3. Bottom Floating Nav Bar (page load) --- */
+@keyframes animTabbarRise {
+  from { opacity: 0; transform: translateY(100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.tabbar {
+  animation: animTabbarRise 0.75s var(--anim-ease) 0.9s both;
+}
+
+/* --- 4. Trust Strip / Feature Badges (scroll reveal, alternating sides) --- */
+.anim-side-reveal {
+  opacity: 0;
+  transition: opacity 0.7s var(--anim-ease), transform 0.7s var(--anim-ease);
+}
+.anim-side-reveal:nth-child(odd)  { transform: translateX(-28px); }
+.anim-side-reveal:nth-child(even) { transform: translateX(28px); }
+.anim-side-reveal.is-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* --- 5. Section Headings & Toolbars (mask rise + expanding accent rule) --- */
+.anim-section-head .section-title-mask { overflow: hidden; padding-bottom: 4px; }
+.anim-section-head .section-title-mask h2 {
+  opacity: 0;
+  transform: translateY(110%);
+  transition: opacity 0.75s var(--anim-ease), transform 0.75s var(--anim-ease);
+}
+.anim-section-head .section-accent-rule {
+  display: block;
+  width: 58px;
+  height: 3px;
+  margin: 0 0 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--orange), #FDBA74);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.8s var(--anim-ease) 0.12s;
+}
+.anim-section-head .catalog-controls {
+  opacity: 0;
+  transform: translateX(18px);
+  transition: opacity 0.7s var(--anim-ease) 0.16s, transform 0.7s var(--anim-ease) 0.16s;
+}
+.anim-section-head.is-visible .section-title-mask h2 {
+  opacity: 1;
+  transform: translateY(0);
+}
+.anim-section-head.is-visible .section-accent-rule { transform: scaleX(1); }
+.anim-section-head.is-visible .catalog-controls {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* --- 6. Property Cards (staggered lift + zoom, Ken Burns image, hover lift) --- */
+.anim-card-reveal {
+  opacity: 0;
+  transform: translateY(42px) scale(0.95);
+  transition: opacity 0.85s var(--anim-ease), transform 0.85s var(--anim-ease),
+    box-shadow 0.35s ease, border-color 0.35s ease;
+  transition-delay: 0ms;
+}
+.anim-card-reveal:nth-child(4n + 2) { transition-delay: 90ms; }
+.anim-card-reveal:nth-child(4n + 3) { transition-delay: 180ms; }
+.anim-card-reveal:nth-child(4n + 4) { transition-delay: 270ms; }
+.anim-card-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+/* Once the entrance transition ends, hover becomes immediately responsive. */
+.anim-card-reveal.anim-done {
+  transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+  transition-delay: 0ms;
+}
+.property-card:hover,
+.anim-card-reveal.is-visible:hover {
+  transform: translateY(-6px);
+  border-color: rgba(234, 88, 12, 0.4);
+  box-shadow: 0 22px 48px -16px rgba(2, 6, 23, 0.55);
+}
+[data-theme="light"] .property-card:hover,
+[data-theme="light"] .anim-card-reveal.is-visible:hover {
+  box-shadow: 0 20px 42px -18px rgba(15, 23, 42, 0.28);
+}
+
+/* --- 7. Reduced motion: everything visible immediately, zero motion/blur --- */
+@media (prefers-reduced-motion: reduce) {
+  .site-header .brand,
+  .site-header .header-actions .btn,
+  .site-header .lang-select,
+  .site-header #themeToggle,
+  .hero .eyebrow,
+  .hero-title-mask h1,
+  .hero .hero-sub,
+  .hero-stats .stat,
+  .hero .search-card,
+  .tabbar,
+  .anim-side-reveal,
+  .anim-section-head .section-title-mask h2,
+  .anim-section-head .section-accent-rule,
+  .anim-section-head .catalog-controls,
+  .anim-card-reveal,
+  .property-card .card-media img {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* ---------- 13. Toast ---------- *//* ---------- 13. Toast ---------- */
 .toast {
   position: fixed;
   left: 50%;
